@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CyberGuard ML — Threat Detection Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
+<style>
+:root{--bg:#0a0e1a;--surface:#111827;--surface2:#1a2235;--border:#1e2d45;--accent:#3b82f6;--accent-glow:rgba(59,130,246,.15);--danger:#ef4444;--danger-glow:rgba(239,68,68,.15);--success:#10b981;--success-glow:rgba(16,185,129,.12);--warning:#f59e0b;--text:#e2e8f0;--text-muted:#64748b;--text-dim:#94a3b8;--font:'Inter','Segoe UI',system-ui,sans-serif;--mono:'JetBrains Mono','Fira Code','Consolas',monospace;--radius:12px;--radius-sm:8px}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* Header */
+header{background:linear-gradient(180deg,#0d1526 0%,var(--bg) 100%);border-bottom:1px solid var(--border);padding:2rem 2rem 1.5rem;text-align:center;position:relative;overflow:hidden}
+header::before{content:'';position:absolute;inset:0;background:radial-gradient(ellipse 60% 100% at 50% 0%,rgba(59,130,246,.08) 0%,transparent 70%);pointer-events:none}
+.header-badge{display:inline-flex;align-items:center;gap:.4rem;background:rgba(59,130,246,.1);border:1px solid rgba(59,130,246,.25);color:var(--accent);font-size:.7rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;padding:.3rem .8rem;border-radius:100px;margin-bottom:1rem}
+header h1{font-size:clamp(1.6rem,4vw,2.4rem);font-weight:800;letter-spacing:-.03em;color:#fff}
+header h1 span{color:var(--accent)}
+header p{color:var(--text-dim);font-size:.95rem;max-width:560px;margin:.5rem auto 0}
+.model-badges{display:flex;gap:.75rem;justify-content:center;flex-wrap:wrap;margin-top:1.25rem}
+.model-badge{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;font-weight:600;padding:.35rem .85rem;border-radius:100px;border:1px solid}
+.model-badge.network{background:rgba(99,102,241,.1);border-color:rgba(99,102,241,.3);color:#818cf8}
+.model-badge.url{background:rgba(16,185,129,.1);border-color:rgba(16,185,129,.3);color:var(--success)}
+.model-badge .dot{width:6px;height:6px;border-radius:50%;background:currentColor;animation:pulse 2s infinite}
+/* Layout */
+main{max-width:1200px;margin:0 auto;padding:2rem 1.5rem 3rem;display:grid;grid-template-columns:1fr 1fr;gap:1.5rem}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+/* Cards */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.75rem;display:flex;flex-direction:column;gap:1.25rem}
+.card-header{display:flex;align-items:center;gap:.75rem}
+.card-icon{width:40px;height:40px;border-radius:var(--radius-sm);display:flex;align-items:center;justify-content:center;font-size:1.15rem;flex-shrink:0}
+.card-icon.network{background:rgba(99,102,241,.15)}
+.card-icon.url{background:rgba(16,185,129,.15)}
+.card-title{font-size:1.05rem;font-weight:700;color:#fff}
+.card-subtitle{font-size:.8rem;color:var(--text-muted);margin-top:.1rem}
+/* Upload */
+.upload-zone{border:2px dashed var(--border);border-radius:var(--radius-sm);padding:1.5rem;text-align:center;cursor:pointer;transition:border-color .2s,background .2s;position:relative}
+.upload-zone:hover,.upload-zone.drag-over{border-color:var(--accent);background:var(--accent-glow)}
+.upload-zone input[type="file"]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:2rem;margin-bottom:.5rem}
+.upload-label{font-size:.85rem;font-weight:600;color:var(--text-dim)}
+.upload-hint{font-size:.73rem;color:var(--text-muted);margin-top:.3rem}
+.upload-filename{display:none;margin-top:.75rem;font-size:.8rem;color:var(--accent);font-family:var(--mono);background:var(--accent-glow);padding:.35rem .75rem;border-radius:var(--radius-sm);word-break:break-all}
+/* URL input */
+.url-input{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:.75rem 1rem;font-size:.9rem;font-family:var(--mono);color:var(--text);outline:none;transition:border-color .2s,box-shadow .2s}
+.url-input::placeholder{color:var(--text-muted);font-size:.82rem}
+.url-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-glow)}
+/* Buttons */
+.btn{width:100%;padding:.75rem 1.5rem;border:none;border-radius:var(--radius-sm);font-size:.9rem;font-weight:700;letter-spacing:.02em;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:.5rem;transition:transform .15s,box-shadow .15s,opacity .15s}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn-network{background:linear-gradient(135deg,#4f46e5,#3b82f6);color:#fff;box-shadow:0 4px 15px rgba(79,70,229,.3)}
+.btn-network:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(79,70,229,.4)}
+.btn-url{background:linear-gradient(135deg,#059669,#10b981);color:#fff;box-shadow:0 4px 15px rgba(5,150,105,.3)}
+.btn-url:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 6px 20px rgba(5,150,105,.4)}
+/* Spinner */
+.spinner{display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+/* Result */
+.result-box{display:none;flex-direction:column;gap:1rem;background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1.25rem;animation:slideIn .3s ease}
+.result-box.show{display:flex}
+.result-verdict{display:flex;align-items:center;gap:.75rem}
+.verdict-icon{font-size:1.6rem;line-height:1}
+.verdict-label{font-size:1.2rem;font-weight:800;letter-spacing:-.02em}
+.verdict-sub{font-size:.8rem;color:var(--text-muted)}
+.result-box.danger .verdict-label{color:var(--danger)}
+.result-box.safe .verdict-label{color:var(--success)}
+.result-box.high .verdict-label{color:var(--warning)}
+.result-box.critical .verdict-label{color:var(--danger)}
+.result-box.danger{border-color:rgba(239,68,68,.25);background:rgba(239,68,68,.04)}
+.result-box.safe{border-color:rgba(16,185,129,.25);background:rgba(16,185,129,.04)}
+.result-box.high{border-color:rgba(245,158,11,.25);background:rgba(245,158,11,.04)}
+.result-box.critical{border-color:rgba(239,68,68,.25);background:rgba(239,68,68,.04)}
+/* Confidence */
+.confidence-header{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.4rem}
+.confidence-label{font-size:.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.06em}
+.confidence-value{font-size:1.35rem;font-weight:800;font-family:var(--mono);letter-spacing:-.03em}
+.result-box.danger .confidence-value,.result-box.critical .confidence-value{color:var(--danger)}
+.result-box.safe .confidence-value{color:var(--success)}
+.result-box.high .confidence-value{color:var(--warning)}
+.conf-bar-track{height:8px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden}
+.conf-bar-fill{height:100%;border-radius:100px;transition:width .8s cubic-bezier(.16,1,.3,1);width:0}
+.result-box.danger .conf-bar-fill,.result-box.critical .conf-bar-fill{background:linear-gradient(90deg,#dc2626,#ef4444)}
+.result-box.safe .conf-bar-fill{background:linear-gradient(90deg,#059669,#10b981)}
+.result-box.high .conf-bar-fill{background:linear-gradient(90deg,#d97706,#f59e0b)}
+.result-summary{font-size:.84rem;color:var(--text-dim);line-height:1.55}
+.section-label{font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:.5rem}
+/* Feature rows */
+.key-features,.dist-list,.red-flags{display:flex;flex-direction:column;gap:.4rem}
+.feature-row,.dist-row{display:flex;align-items:center;gap:.6rem;font-size:.82rem}
+.feature-name,.dist-label{flex:1;color:var(--text-dim);font-family:var(--mono);font-size:.78rem}
+.feature-bar-wrap,.dist-bar-wrap{width:80px;height:5px;background:rgba(255,255,255,.06);border-radius:100px;overflow:hidden}
+.feature-bar,.dist-bar{height:100%;background:var(--accent);border-radius:100px}
+.feature-val,.dist-val{font-size:.72rem;color:var(--text-muted);font-family:var(--mono);width:40px;text-align:right}
+/* Red flags */
+.red-flag{display:flex;align-items:flex-start;gap:.5rem;font-size:.82rem;color:var(--text-dim)}
+.red-flag-icon{color:var(--danger);flex-shrink:0;margin-top:1px}
+.no-flags{font-size:.82rem;color:var(--success);display:flex;align-items:center;gap:.4rem}
+/* Table */
+.preview-table-wrap{overflow-x:auto;border-radius:var(--radius-sm)}
+.preview-table{width:100%;border-collapse:collapse;font-size:.74rem;font-family:var(--mono)}
+.preview-table th{background:rgba(59,130,246,.08);padding:.4rem .6rem;text-align:left;color:var(--accent);font-weight:600;white-space:nowrap;border-bottom:1px solid var(--border)}
+.preview-table td{padding:.35rem .6rem;color:var(--text-dim);border-bottom:1px solid rgba(30,45,69,.6);white-space:nowrap}
+.preview-table tr:last-child td{border-bottom:none}
+/* Radar */
+.radar-wrap{display:flex;justify-content:center}
+/* Error */
+.error-box{display:none;align-items:center;gap:.6rem;background:rgba(239,68,68,.08);border:1px solid rgba(239,68,68,.2);border-radius:var(--radius-sm);padding:.75rem 1rem;font-size:.84rem;color:#fca5a5}
+.error-box.show{display:flex}
+/* Sample hint */
+.sample-hint{font-size:.75rem;color:var(--text-muted);display:flex;align-items:center;gap:.3rem;flex-wrap:wrap}
+.sample-hint a{color:var(--accent);text-decoration:none;cursor:pointer}
+.sample-hint a:hover{text-decoration:underline}
+/* Footer */
+footer{background:var(--surface);border-top:1px solid var(--border);padding:2rem 1.5rem}
+.footer-inner{max-width:1200px;margin:0 auto}
+.footer-title{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text-muted);margin-bottom:1rem}
+.metrics-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1.5rem}
+@media(max-width:600px){.metrics-grid{grid-template-columns:1fr}}
+.metric-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-sm);padding:1rem 1.25rem}
+.metric-card-title{font-size:.8rem;font-weight:700;color:var(--text-dim);margin-bottom:.6rem}
+.metric-row{display:flex;justify-content:space-between;font-size:.79rem;padding:.2rem 0;border-bottom:1px solid rgba(30,45,69,.5)}
+.metric-row:last-child{border-bottom:none}
+.metric-key{color:var(--text-muted)}
+.metric-val{font-weight:600;font-family:var(--mono);color:var(--accent)}
+.methodology{font-size:.8rem;color:var(--text-muted);line-height:1.7;border-top:1px solid var(--border);padding-top:1rem}
+.methodology strong{color:var(--text-dim)}
+/* Analyzed URL box */
+.url-analyzed-box{font-family:var(--mono);font-size:.75rem;color:var(--text-muted);word-break:break-all;padding:.4rem .6rem;background:rgba(255,255,255,.03);border-radius:6px;border:1px solid var(--border)}
+/* Animations */
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+@keyframes slideIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+::-webkit-scrollbar{width:6px;height:6px}
+::-webkit-scrollbar-track{background:var(--surface)}
+::-webkit-scrollbar-thumb{background:var(--border);border-radius:100px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-badge"><span class="dot"></span>Machine Learning · Cybersecurity</div>
+  <h1><span>CyberGuard</span> ML</h1>
+  <p>Real-time threat detection powered by machine learning — analyze network traffic and inspect suspicious URLs from one dashboard.</p>
+  <div class="model-badges">
+    {% if models_loaded %}
+      {% if metrics.network %}
+        <span class="model-badge network"><span class="dot"></span>Network Model · {{ metrics.network.accuracy }}% accuracy</span>
+      {% endif %}
+      {% if metrics.url %}
+        <span class="model-badge url"><span class="dot"></span>URL Model · {{ metrics.url.accuracy }}% accuracy</span>
+      {% endif %}
+    {% else %}
+      <span class="model-badge network" style="border-color:rgba(239,68,68,.3);color:#f87171;background:rgba(239,68,68,.08)">⚠️ Models not loaded — run train_models.py</span>
+    {% endif %}
+  </div>
+</header>
+
+<main>
+
+  <!-- Network Card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon network">🛡️</div>
+      <div>
+        <div class="card-title">Network Traffic Analysis</div>
+        <div class="card-subtitle">Upload a network log CSV to detect DDoS, port scans, botnets &amp; infiltrations</div>
+      </div>
+    </div>
+
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fileInput" accept=".csv" />
+      <div class="upload-icon">📂</div>
+      <div class="upload-label">Drop your CSV file here or click to browse</div>
+      <div class="upload-hint">Accepts .csv network log files · max 10 MB</div>
+      <div class="upload-filename" id="fileName"></div>
+    </div>
+
+    <div class="sample-hint">💡 No file? <a id="downloadSample">Download a sample CSV</a> to test the analyzer.</div>
+
+    <button class="btn btn-network" id="analyzeBtn">
+      <div class="spinner" id="netSpinner"></div>
+      <span class="btn-text">Analyze Traffic</span>
+    </button>
+
+    <div class="error-box" id="netError"><span>⚠️</span><span class="error-msg"></span></div>
+
+    <div class="result-box" id="netResult">
+      <div class="result-verdict">
+        <span class="verdict-icon"></span>
+        <div><div class="verdict-label"></div><div class="verdict-sub"></div></div>
+      </div>
+      <div>
+        <div class="confidence-header">
+          <span class="confidence-label">Confidence</span>
+          <span class="confidence-value"></span>
+        </div>
+        <div class="conf-bar-track"><div class="conf-bar-fill"></div></div>
+      </div>
+      <p class="result-summary"></p>
+      <div><div class="section-label">Top Contributing Features</div><div class="key-features"></div></div>
+      <div><div class="section-label">Prediction Distribution (all rows)</div><div class="dist-list"></div></div>
+      <div><div class="section-label">Feature Preview (first 5 rows)</div><div class="preview-table-wrap"></div></div>
+    </div>
+  </div>
+
+  <!-- URL Card -->
+  <div class="card">
+    <div class="card-header">
+      <div class="card-icon url">🔗</div>
+      <div>
+        <div class="card-title">URL Phishing Inspector</div>
+        <div class="card-subtitle">Paste a suspicious link — the model extracts 33 features and classifies it</div>
+      </div>
+    </div>
+
+    <div>
+      <input class="url-input" id="urlInput" type="text"
+             placeholder="https://example.com/login?token=..."
+             autocomplete="off" spellcheck="false" />
+      <div class="sample-hint" style="margin-top:.5rem">
+        Try:
+        <a class="example-url" data-url="https://www.google.com/search?q=machine+learning">✅ google.com</a> ·
+        <a class="example-url" data-url="http://paypal.com.secure-login.xyz/verify?token=abc123">🚨 phishing</a> ·
+        <a class="example-url" data-url="http://bit.ly/3xAbCdEf">🔗 short URL</a>
+      </div>
+    </div>
+
+    <button class="btn btn-url" id="checkBtn">
+      <div class="spinner" id="urlSpinner"></div>
+      <span class="btn-text">Check URL</span>
+    </button>
+
+    <div class="error-box" id="urlError"><span>⚠️</span><span class="error-msg"></span></div>
+
+    <div class="result-box" id="urlResult">
+      <div class="result-verdict">
+        <span class="verdict-icon"></span>
+        <div><div class="verdict-label"></div><div class="verdict-sub"></div></div>
+      </div>
+      <div class="url-analyzed-box"><span class="analyzed-url"></span></div>
+      <div>
+        <div class="confidence-header">
+          <span class="confidence-label">Confidence</span>
+          <span class="confidence-value"></span>
+        </div>
+        <div class="conf-bar-track"><div class="conf-bar-fill"></div></div>
+      </div>
+      <p class="result-summary"></p>
+      <div><div class="section-label">Red Flags Detected</div><div class="red-flags"></div></div>
+      <div><div class="section-label">Feature Importance Radar (top 5)</div><div class="radar-wrap" id="radarWrap"></div></div>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="footer-inner">
+    <div class="footer-title">Model Performance &amp; Methodology</div>
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-card-title">🛡️ Network Threat Detector</div>
+        {% if metrics.network %}
+          <div class="metric-row"><span class="metric-key">Algorithm</span><span class="metric-val">{{ metrics.network.model }}</span></div>
+          <div class="metric-row"><span class="metric-key">Features</span><span class="metric-val">{{ metrics.network.features }}</span></div>
+          <div class="metric-row"><span class="metric-key">Classes</span><span class="metric-val">{{ metrics.network.classes | join(', ') }}</span></div>
+          <div class="metric-row"><span class="metric-key">Accuracy</span><span class="metric-val">{{ metrics.network.accuracy }}%</span></div>
+          <div class="metric-row"><span class="metric-key">Dataset</span><span class="metric-val">{{ metrics.network.dataset }}</span></div>
+        {% else %}
+          <div class="metric-row"><span class="metric-key" style="color:var(--danger)">Run train_models.py first</span></div>
+        {% endif %}
+      </div>
+      <div class="metric-card">
+        <div class="metric-card-title">🔗 Phishing URL Detector</div>
+        {% if metrics.url %}
+          <div class="metric-row"><span class="metric-key">Algorithm</span><span class="metric-val">{{ metrics.url.model }}</span></div>
+          <div class="metric-row"><span class="metric-key">Features</span><span class="metric-val">{{ metrics.url.features }}</span></div>
+          <div class="metric-row"><span class="metric-key">Classes</span><span class="metric-val">{{ metrics.url.classes | join(', ') }}</span></div>
+          <div class="metric-row"><span class="metric-key">Accuracy</span><span class="metric-val">{{ metrics.url.accuracy }}%</span></div>
+          <div class="metric-row"><span class="metric-key">Dataset</span><span class="metric-val">{{ metrics.url.dataset }}</span></div>
+        {% else %}
+          <div class="metric-row"><span class="metric-key" style="color:var(--danger)">Run train_models.py first</span></div>
+        {% endif %}
+      </div>
+    </div>
+    <div class="methodology">
+      <strong>Methodology:</strong> Both models use <strong>Random Forest classifiers</strong> (150 estimators, sklearn).
+      The <strong>Network Threat Detector</strong> extracts 30 features from CSV logs — duration, byte counts, protocol, error rates, host statistics — modeled on the CICIDS2017 feature set.
+      The <strong>Phishing URL Detector</strong> extracts 33 string-level features from raw URLs — HTTPS usage, suspicious TLDs, brand spoofing, URL entropy, login keywords — requiring no live HTTP request.
+      Features are standardised with <strong>StandardScaler</strong> before prediction.
+    </div>
+  </div>
+</footer>
+
+<script>
+'use strict';
+
+// ── Network Analyzer ───────────────────────────────────────────────────────
+const uploadZone = document.getElementById('uploadZone');
+const fileInput  = document.getElementById('fileInput');
+const fileNameEl = document.getElementById('fileName');
+const analyzeBtn = document.getElementById('analyzeBtn');
+const netSpinner = document.getElementById('netSpinner');
+const netResult  = document.getElementById('netResult');
+const netError   = document.getElementById('netError');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f) { fileInput.files = e.dataTransfer.files; handleFileSelect(f); }
+});
+fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFileSelect(fileInput.files[0]); });
+
+function handleFileSelect(file) {
+  fileNameEl.textContent = `📄 ${file.name} (${(file.size/1024).toFixed(1)} KB)`;
+  fileNameEl.style.display = 'block';
+  clearNet();
+}
+
+analyzeBtn.addEventListener('click', async () => {
+  if (!fileInput.files[0]) { showNetErr('Please select a CSV file first.'); return; }
+  const fd = new FormData();
+  fd.append('file', fileInput.files[0]);
+  setNetLoad(true); clearNet();
+  try {
+    const res  = await fetch('/analyze_network', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok || data.error) { showNetErr(data.error || 'Analysis failed.'); return; }
+    renderNet(data);
+  } catch { showNetErr('Network error — is the server running?'); }
+  finally  { setNetLoad(false); }
+});
+
+function setNetLoad(on) {
+  analyzeBtn.disabled = on;
+  netSpinner.style.display = on ? 'block' : 'none';
+  analyzeBtn.querySelector('.btn-text').textContent = on ? 'Analyzing…' : 'Analyze Traffic';
+}
+function clearNet() { netResult.className = 'result-box'; netError.classList.remove('show'); }
+function showNetErr(m) { netError.querySelector('.error-msg').textContent = m; netError.classList.add('show'); }
+
+function renderNet(d) {
+  netError.classList.remove('show');
+  netResult.className = 'result-box show ' + (d.severity||'safe');
+  const icons = { Benign:'✅', DDoS:'🚨', PortScan:'🔍', Infiltration:'⚠️', Botnet:'🤖' };
+  netResult.querySelector('.verdict-icon').textContent = icons[d.threat]||'⚠️';
+  netResult.querySelector('.verdict-label').textContent = d.threat==='Benign' ? 'Benign Traffic' : `${d.threat} Attack Detected`;
+  netResult.querySelector('.verdict-sub').textContent   = `${d.rows_analyzed} rows analyzed`;
+  netResult.querySelector('.confidence-value').textContent = d.confidence + '%';
+  setTimeout(() => { netResult.querySelector('.conf-bar-fill').style.width = d.confidence + '%'; }, 50);
+  netResult.querySelector('.result-summary').textContent = d.summary;
+
+  const kf = netResult.querySelector('.key-features'); kf.innerHTML = '';
+  const maxI = Math.max(...d.key_features.map(f=>f.importance));
+  d.key_features.forEach(f => {
+    const pct = maxI>0 ? ((f.importance/maxI)*100).toFixed(0) : 0;
+    kf.innerHTML += `<div class="feature-row"><span class="feature-name">${f.name}</span><div class="feature-bar-wrap"><div class="feature-bar" style="width:${pct}%"></div></div><span class="feature-val">${(f.importance*100).toFixed(1)}%</span></div>`;
+  });
+
+  const dl = netResult.querySelector('.dist-list'); dl.innerHTML = '';
+  const maxC = Math.max(...Object.values(d.class_distribution));
+  Object.entries(d.class_distribution).forEach(([cls,cnt]) => {
+    const pct = maxC>0 ? ((cnt/maxC)*100).toFixed(0) : 0;
+    dl.innerHTML += `<div class="dist-row"><span class="dist-label">${cls}</span><div class="dist-bar-wrap"><div class="dist-bar" style="width:${pct}%"></div></div><span class="dist-val">${cnt}</span></div>`;
+  });
+
+  const tw = netResult.querySelector('.preview-table-wrap');
+  if (d.table_preview && d.table_preview.length) {
+    let h = '<table class="preview-table"><thead><tr>';
+    d.preview_cols.forEach(c => h += `<th>${c}</th>`); h += '</tr></thead><tbody>';
+    d.table_preview.forEach(row => {
+      h += '<tr>'; d.preview_cols.forEach(c => h += `<td>${row[c]??'—'}</td>`); h += '</tr>';
+    });
+    tw.innerHTML = h + '</tbody></table>';
+  } else { tw.innerHTML = '<span style="font-size:.8rem;color:var(--text-muted)">No preview available.</span>'; }
+
+  netResult.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+// ── URL Checker ────────────────────────────────────────────────────────────
+const urlInput  = document.getElementById('urlInput');
+const checkBtn  = document.getElementById('checkBtn');
+const urlSpinner= document.getElementById('urlSpinner');
+const urlResult = document.getElementById('urlResult');
+const urlError  = document.getElementById('urlError');
+
+checkBtn.addEventListener('click', doCheckUrl);
+urlInput.addEventListener('keydown', e => { if (e.key==='Enter') doCheckUrl(); });
+document.querySelectorAll('.example-url').forEach(el => {
+  el.addEventListener('click', () => { urlInput.value = el.dataset.url; urlInput.focus(); });
+});
+
+async function doCheckUrl() {
+  const url = urlInput.value.trim();
+  if (!url) { showUrlErr('Please enter a URL.'); return; }
+  setUrlLoad(true); clearUrl();
+  try {
+    const res  = await fetch('/check_url', { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({url}) });
+    const data = await res.json();
+    if (!res.ok || data.error) { showUrlErr(data.error||'Check failed.'); return; }
+    renderUrl(data);
+  } catch { showUrlErr('Network error — is the server running?'); }
+  finally  { setUrlLoad(false); }
+}
+
+function setUrlLoad(on) {
+  checkBtn.disabled = on;
+  urlSpinner.style.display = on ? 'block' : 'none';
+  checkBtn.querySelector('.btn-text').textContent = on ? 'Checking…' : 'Check URL';
+}
+function clearUrl() { urlResult.className = 'result-box'; urlError.classList.remove('show'); }
+function showUrlErr(m) { urlError.querySelector('.error-msg').textContent = m; urlError.classList.add('show'); }
+
+function renderUrl(d) {
+  urlError.classList.remove('show');
+  urlResult.className = 'result-box show ' + (d.severity||'safe');
+  urlResult.querySelector('.verdict-icon').textContent  = d.verdict==='Phishing' ? '🚨' : '✅';
+  urlResult.querySelector('.verdict-label').textContent = d.verdict==='Phishing' ? 'Phishing Detected' : 'Legitimate URL';
+  urlResult.querySelector('.verdict-sub').textContent   = `${d.feature_count} features extracted`;
+  urlResult.querySelector('.analyzed-url').textContent  = d.url_analyzed;
+  urlResult.querySelector('.confidence-value').textContent = d.confidence + '%';
+  setTimeout(() => { urlResult.querySelector('.conf-bar-fill').style.width = d.confidence + '%'; }, 50);
+  urlResult.querySelector('.result-summary').textContent = d.summary;
+
+  const rf = urlResult.querySelector('.red-flags'); rf.innerHTML = '';
+  if (d.red_flags && d.red_flags.length) {
+    d.red_flags.forEach(f => { rf.innerHTML += `<div class="red-flag"><span class="red-flag-icon">⚑</span><span>${f}</span></div>`; });
+  } else { rf.innerHTML = '<div class="no-flags">✓ No suspicious indicators found</div>'; }
+
+  drawRadar(d.radar_data);
+  urlResult.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+function drawRadar(data) {
+  const wrap = document.getElementById('radarWrap');
+  if (!wrap || !data || !data.length) return;
+  wrap.innerHTML = '';
+  const canvas = document.createElement('canvas');
+  canvas.width = 260; canvas.height = 200; canvas.style.display = 'block';
+  wrap.appendChild(canvas);
+  const ctx = canvas.getContext('2d');
+  const cx=130, cy=105, r=80, n=data.length;
+  const angles = data.map((_,i) => (2*Math.PI*i/n) - Math.PI/2);
+  const maxVal = Math.max(...data.map(d=>d.value), 1);
+
+  ctx.strokeStyle='rgba(255,255,255,.06)'; ctx.lineWidth=1;
+  [.25,.5,.75,1].forEach(s => {
+    ctx.beginPath();
+    angles.forEach((a,i) => { const x=cx+Math.cos(a)*r*s, y=cy+Math.sin(a)*r*s; i===0?ctx.moveTo(x,y):ctx.lineTo(x,y); });
+    ctx.closePath(); ctx.stroke();
+  });
+
+  ctx.strokeStyle='rgba(255,255,255,.08)';
+  angles.forEach(a => { ctx.beginPath(); ctx.moveTo(cx,cy); ctx.lineTo(cx+Math.cos(a)*r, cy+Math.sin(a)*r); ctx.stroke(); });
+
+  const pts = data.map((d,i) => {
+    const s = Math.min(d.value/maxVal,1);
+    return { x: cx+Math.cos(angles[i])*r*s, y: cy+Math.sin(angles[i])*r*s };
+  });
+  ctx.fillStyle='rgba(59,130,246,.15)'; ctx.strokeStyle='#3b82f6'; ctx.lineWidth=2;
+  ctx.beginPath();
+  pts.forEach((p,i) => i===0?ctx.moveTo(p.x,p.y):ctx.lineTo(p.x,p.y));
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+  pts.forEach(p => { ctx.beginPath(); ctx.arc(p.x,p.y,4,0,Math.PI*2); ctx.fillStyle='#3b82f6'; ctx.fill(); });
+
+  ctx.fillStyle='rgba(148,163,184,.9)'; ctx.font='9px Inter,sans-serif'; ctx.textAlign='center';
+  data.forEach((d,i) => {
+    const x=cx+Math.cos(angles[i])*(r+18), y=cy+Math.sin(angles[i])*(r+18)+3;
+    ctx.fillText(d.feature.length>12?d.feature.slice(0,11)+'…':d.feature, x, y);
+  });
+}
+
+// ── Sample CSV download ────────────────────────────────────────────────────
+document.getElementById('downloadSample').addEventListener('click', () => {
+  const h = 'duration,protocol_type,src_bytes,dst_bytes,land,wrong_fragment,urgent,hot,num_failed_logins,logged_in,num_compromised,root_shell,su_attempted,num_root,num_file_creations,num_shells,num_access_files,num_outbound_cmds,is_host_login,is_guest_login,count,srv_count,serror_rate,srv_serror_rate,rerror_rate,srv_rerror_rate,same_srv_rate,diff_srv_rate,srv_diff_host_rate,dst_host_count';
+  const rows = [
+    '0.1,udp,45,12,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,480,480,0.95,0.95,0.0,0.0,1.0,0.0,0.0,255',
+    '0.05,udp,32,8,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,510,510,0.97,0.97,0.0,0.0,1.0,0.0,0.0,255',
+    '2.1,tcp,2000,1500,0,0,0,1,0,1,0,0,0,0,0,0,0,0,0,0,8,6,0.0,0.0,0.0,0.0,0.9,0.05,0.1,42',
+    '0.08,tcp,24,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,320,4,0.0,0.0,0.85,0.85,0.01,0.95,0.3,180',
+    '60.0,tcp,450,200,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0,5,3,0.0,0.0,0.0,0.0,0.95,0.02,0.2,22',
+  ];
+  const blob = new Blob([[h,...rows].join('\n')], {type:'text/csv'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'sample_network_log.csv'; a.click();
+});
+</script>
+</body>
+</html>
